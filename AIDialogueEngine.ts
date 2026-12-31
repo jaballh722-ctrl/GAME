@@ -15,7 +15,11 @@ export interface DialogueEvaluationResult {
     | { type: 'start_marriage' }
     | { type: 'trade_discount'; active: boolean }
     | { type: 'stall_buy'; itemId: string; offeredPrice: number }
-    | { type: 'alert_guard' };
+    | { type: 'alert_guard' }
+    | { type: 'request_loan'; amount: number }
+    | { type: 'repay_loan'; amount: number }
+    | { type: 'give_money'; amount: number }
+    | { type: 'request_food'; itemId: 'bread' | 'dates' | 'grilled_fish' | 'spiced_meat' };
 }
 
 // Check if host environment provides window.claude.complete or user saved an API key
@@ -338,7 +342,8 @@ export async function evaluateDialogue(params: {
 اسم اللاعب: ${player.nameAr}، سمعته: ${player.reputation}/100، نظافته: ${player.hygiene}/100، المودة الحالية بينكما: ${npc.affection}/100.
 خبر اليوم في السوق: ${todayNews.headlineAr}.
 تحدث باللغة العربية الفصحى الرشيقة والطبيعية بإيجاز (جملتان إلى 3 جمل)، مع التزام تام بالأدب والوقار التاريخي.
-لا ترفض طلب اللاعب إلا إذا كان مخالفاً للأدب أو لا يناسب سمعته؛ وإن كان لطيفاً فاستجب بروح شخصيتك. لا تكرر نفس العبارات. لا تذكر أنك نموذج ذكاء اصطناعي أبداً.
+افهم المعنى المقصود حتى لو صيغ باللهجة المصرية أو بالفصحى أو بأخطاء إملائية، ولا تعتمد على كلمات مفتاحية ثابتة. ميّز بين طلب سلفة، وردّ دين، وإعطاء مال للشخصية، وطلب الطعام، وطلب أي عمل، والحديث العادي. قرّر الأفعال وفق شخصية NPC وعلاقته باللاعب وحالته وموارده. لا تخترع تنفيذ فعل غير مسموح. لا ترفض طلب اللاعب إلا لسبب منطقي داخل اللعبة. لا تكرر نفس العبارات. لا تذكر أنك نموذج ذكاء اصطناعي أبداً.
+أعد النتيجة بصيغة JSON فقط بهذا الشكل: {"replyAr":"رد طبيعي من الشخصية","intent":"none|request_loan|repay_loan|give_money|request_food|request_work","amount":0,"itemId":"bread"}. إذا طلب اللاعب طعاماً فاختر itemId واحداً من bread أو dates أو grilled_fish أو spiced_meat. استخرج المبلغ المذكور بدقة، وإن لم يذكر مبلغاً فاجعل amount=0. لا تعتبر مجرد ذكر المال طلباً لتحويله.
 ${shouldWalkAway ? 'لقد نفد صبرك من اللاعب، فأنهِ الحديث بحزم وأخبره أنك ستنصرف الآن.' : ''}
 ${isLowHygiene ? 'لاحظ أن رائحة اللاعب غير نظيفة وعلّق بأدب أو اشمئزاز خفيف طالباً منه زيارة الحمام العام.' : ''}
 ${specialAction?.type === 'offer_job' ? `وافق على توظيف اللاعب بأجر يومي ${specialAction.wage} درهماً.` : ''}
@@ -427,8 +432,25 @@ ${npc.relations?.length ? `علاقاتك بأهل المدينة: ${npc.relatio
   }
 
   if (aiText) {
+    let replyAr = aiText;
+    try {
+      const cleaned = aiText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      const parsed = JSON.parse(cleaned) as { replyAr?: string; intent?: string; amount?: number; itemId?: string };
+      if (typeof parsed.replyAr === 'string' && parsed.replyAr.trim()) replyAr = parsed.replyAr.trim();
+      const amount = Number.isFinite(Number(parsed.amount)) ? Math.max(0, Math.min(500, Math.floor(Number(parsed.amount)))) : 0;
+      if (parsed.intent === 'request_loan') specialAction = { type: 'request_loan', amount: amount || 20 };
+      else if (parsed.intent === 'repay_loan') specialAction = { type: 'repay_loan', amount: amount || 0 };
+      else if (parsed.intent === 'give_money') specialAction = { type: 'give_money', amount };
+      else if (parsed.intent === 'request_food' && ['bread', 'dates', 'grilled_fish', 'spiced_meat'].includes(parsed.itemId ?? '')) {
+        specialAction = { type: 'request_food', itemId: parsed.itemId as 'bread' | 'dates' | 'grilled_fish' | 'spiced_meat' };
+      } else if (parsed.intent === 'request_work' && npc.hireable && !player.job && player.reputation >= 25) {
+        specialAction = { type: 'offer_job', wage: npc.dailyWage ?? 24 };
+      }
+    } catch {
+      // Backward-compatible fallback if the provider returns ordinary prose instead of JSON.
+    }
     return {
-      replyAr: aiText,
+      replyAr,
       affectionDelta,
       patienceDelta,
       reputationDelta,
