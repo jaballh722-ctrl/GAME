@@ -56,21 +56,9 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
   }, [npc.chatHistory, isThinking]);
 
   const careerPrompt =
-    player.job?.activeTask?.status === 'awaiting_pickup' && player.job.employerId === npc.id
-      ? 'استلمت الطرد، أعطني الأمانة'
-      : player.job?.activeTask?.status === 'carrying' && player.job.activeTask.targetNpcId === npc.id
-      ? 'جئت بالطرد، تفضل استلم الأمانة'
-      : player.job?.employerId === npc.id && !player.job.activeTask
+    player.job?.employerId === npc.id && !player.job.activeTask
       ? 'هل لديك مهمة جديدة لي اليوم؟'
       : null;
-  const activeTask = player.job?.activeTask ?? null;
-  const taskAction: 'pickup' | 'deliver' | null =
-    activeTask && player.job?.employerId === npc.id && activeTask.status === 'awaiting_pickup'
-      ? 'pickup'
-      : activeTask && activeTask.targetNpcId === npc.id && activeTask.status === 'carrying'
-      ? 'deliver'
-      : null;
-
   const quickPrompts = [
     'السلام عليكم ورحمة الله، كيف حالك اليوم؟',
     'هل لديك عمل يومي أو وردية أستطيع القيام بها؟',
