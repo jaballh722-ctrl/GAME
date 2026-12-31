@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CharacterAppearance, NPCRole } from '../types/game';
+import { CharacterAppearance, NPCRole } from './game';
 
 export interface CharacterRig {
   root: THREE.Group;

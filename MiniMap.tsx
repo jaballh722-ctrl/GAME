@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Eye } from 'lucide-react';
-import { LANDMARK_ZONES } from '../data/gameData';
-import { NPCData } from '../types/game';
+import { LANDMARK_ZONES } from './gameData';
+import { NPCData } from './game';
 
 interface MiniMapProps {
   playerX: number;

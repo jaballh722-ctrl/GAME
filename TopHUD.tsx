@@ -15,7 +15,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { PlayerState, WeatherType } from '../types/game';
+import { PlayerState, WeatherType } from './game';
 
 interface TopHUDProps {
   player: PlayerState;

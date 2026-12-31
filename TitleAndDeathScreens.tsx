@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Compass, Keyboard, Play, RotateCcw, ShieldAlert, Smartphone, Sparkles } from 'lucide-react';
-import { PlayerState } from '../types/game';
+import { PlayerState } from './game';
 
 interface TitleScreenProps {
   hasSavedGame: boolean;

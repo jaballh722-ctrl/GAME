@@ -7,8 +7,8 @@ import {
   PlayerState,
   StallListing,
   WeatherType,
-} from '../types/game';
-import { ITEMS, LANDMARK_ZONES } from '../data/gameData';
+} from './game';
+import { ITEMS, LANDMARK_ZONES } from './gameData';
 import { createProceduralTextures } from './TextureFactory';
 import {
   animateCharacterRig,
@@ -18,7 +18,7 @@ import {
   updatePlayerRobeColors,
 } from './CharacterFactory';
 import { buildAncientIslamicWorld, resolveWorldCollision, WorldRefs } from './WorldBuilder';
-import { soundEngine } from '../audio/SoundEngine';
+import { soundEngine } from './SoundEngine';
 
 export interface EngineCallbacks {
   onInteractNPC: (npcId: string) => void;

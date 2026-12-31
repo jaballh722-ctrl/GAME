@@ -1,4 +1,4 @@
-import { DailyNewsItem, WeatherType } from '../types/game';
+import { DailyNewsItem, WeatherType } from './game';
 
 interface NewsTemplate {
   categoryAr: string;

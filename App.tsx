@@ -13,7 +13,7 @@ import {
   createInitialPlayer,
   INITIAL_NEWS,
   ITEMS,
-} from './data/gameData';
+} from './gameData';
 import {
   DailyNewsItem,
   LandmarkZone,
@@ -21,21 +21,22 @@ import {
   NPCData,
   PlayerState,
   WeatherType,
-} from './types/game';
-import { GameEngine } from './engine/GameEngine';
-import { DailyNewsEngine } from './systems/DailyNewsEngine';
-import { evaluateDialogue } from './systems/AIDialogueEngine';
-import { soundEngine } from './audio/SoundEngine';
-import { LifePanel } from './components/LifePanel';
-import { GUARD_BONUS, GUARD_COST_RATE, LOANS, ROUTES, todaysEvent } from './systems/LifeSystems';
-import { TopHUD } from './components/TopHUD';
-import { MiniMap } from './components/MiniMap';
-import { DialogueModal } from './components/DialogueModal';
-import { InventoryModal } from './components/InventoryModal';
-import { CommitmentsModal } from './components/CommitmentsModal';
-import { ZoneActionModal } from './components/ZoneActionModal';
-import { TouchControls } from './components/TouchControls';
-import { PermadeathScreen, TitleScreen } from './components/TitleAndDeathScreens';
+} from './game';
+import { GameEngine } from './GameEngine';
+import { DailyNewsEngine } from './DailyNewsEngine';
+import { evaluateDialogue } from './AIDialogueEngine';
+import { soundEngine } from './SoundEngine';
+import { LifePanel } from './LifePanel';
+import { GUARD_BONUS, GUARD_COST_RATE, LOANS, ROUTES, todaysEvent } from './LifeSystems';
+import { TopHUD } from './TopHUD';
+import { MiniMap } from './MiniMap';
+import { DialogueModal } from './DialogueModal';
+import { InventoryModal } from './InventoryModal';
+import { CommitmentsModal } from './CommitmentsModal';
+import { ZoneActionModal } from './ZoneActionModal';
+import { TouchControls } from './TouchControls';
+import { PermadeathScreen, TitleScreen } from './TitleAndDeathScreens';
+import { careerForRole, getDailyCareerTasks, type CareerTask } from './CareerTaskSystem';
 
 const SAVE_KEY = 'douroub_al_qawafil_360ah_v2';
 
@@ -200,33 +201,18 @@ export function App() {
       bodyAr: `${nextNews.headlineAr}. ${nextNews.detailAr}`,
     });
 
-    // Evaluate Job Shift from previous day
+    // Work is contract-based now; no button or automatic shift payout.
+    // Keep unfinished deliveries in progress, and refresh the three daily contracts at dawn.
     let jobMsg = '';
     let jobRepDelta = 0;
     let jobScoreDelta = 0;
-  
+
     setPlayer((prev) => {
       let nextJob = prev.job ? { ...prev.job } : null;
-      if (nextJob) {
-        if (nextJob.completedActionsToday >= nextJob.requiredActions) {
-          nextJob.completedActionsToday = 0;
-          nextJob.consecutiveMissedDays = 0;
-          nextJob.totalShiftsCompleted += 1;
-          jobRepDelta = 3;
-          jobScoreDelta = 40;
-          jobMsg = `أتممت ورديتك أمس بنجاح.`;
-        } else {
-          nextJob.completedActionsToday = 0;
-          nextJob.consecutiveMissedDays += 1;
-          if (nextJob.consecutiveMissedDays >= 2) {
-            jobMsg = `تم طردك من عملك (${nextJob.titleAr}) بسبب التغيب يومين متتاليين!`;
-            jobRepDelta = -12;
-            nextJob = null;
-          } else {
-            jobMsg = `تغيّبت عن وردية عملك اليوم! إن غبت غداً فسيتم طردك.`;
-            jobRepDelta = -5;
-          }
-        }
+      if (nextJob && nextJob.dailyTaskDay !== nextDay) {
+        nextJob.dailyTaskDay = nextDay;
+        nextJob.dailyTaskIds = [];
+        nextJob.dailyTasksCompleted = 0;
       }
 
       // Farm overnight growth
@@ -673,6 +659,64 @@ export function App() {
   }) => {
     const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
+    const currentPlayer = playerRef.current;
+    const currentJob = currentPlayer.job;
+    const normalizedPlayerText = playerText.trim().toLowerCase();
+    const asksForTask = ['مهمة جديدة', 'مهمة', 'تكليف', 'عمل إضافي', 'شغل اليوم'].some((word) => normalizedPlayerText.includes(word));
+    const asksForPickup = ['استلمت الطرد', 'استلم الطرد', 'أعطني الطرد', 'هات الطرد', 'استلام الأمانة'].some((word) => normalizedPlayerText.includes(word));
+    const asksForDelivery = ['جئت بالطرد', 'سلمت الأمانة', 'تفضل الأمانة', 'استلم الطلبية', 'هذه الأمانة'].some((word) => normalizedPlayerText.includes(word));
+    let taskIntent: 'offer' | 'pickup' | 'deliver' | 'limit' | null = null;
+    let taskToOffer: CareerTask | null = null;
+    let taskRecipient: NPCData | null = null;
+    let taskCareerId: ReturnType<typeof careerForRole> = currentJob?.careerId ?? 'merchant';
+    let effectiveNpcReply = npcReply;
+
+    if (!walkedAway && currentJob) {
+      const activeTask = currentJob.activeTask ?? null;
+      if (activeTask?.status === 'awaiting_pickup' && npcId === currentJob.employerId) {
+        if (asksForPickup) {
+          taskIntent = 'pickup';
+          effectiveNpcReply = `حسنًا يا ${currentPlayer.nameAr}، هذا طرد العمل المختوم. احمله بأمانة إلى ${activeTask.targetNpcNameAr} في ${activeTask.targetZoneAr}، وعد إليّ بعد التسليم إن أردت تكليفًا آخر.`;
+        } else {
+          effectiveNpcReply = `لديك تكليف قائم بالفعل: «${activeTask.titleAr}». ارجع إليّ واطلب استلام الطرد، ثم أوصله إلى ${activeTask.targetNpcNameAr}.`;
+        }
+      } else if (activeTask?.status === 'carrying' && npcId === activeTask.targetNpcId) {
+        if (asksForDelivery) {
+          taskIntent = 'deliver';
+          effectiveNpcReply = `وصلت الأمانة سليمة، أحسنت يا ${currentPlayer.nameAr}. هذا أجرك المتفق عليه وقدره ${activeTask.reward} درهمًا.`;
+        } else {
+          effectiveNpcReply = `أرى أنك تحمل طردًا مختومًا. هل جئت لتسليم أمانة ${activeTask.titleAr}؟ أخبرني أنك جئت بالطرد.`;
+        }
+      } else if (npcId === currentJob.employerId && !activeTask && asksForTask) {
+        const employer = npcsRef.current.find((n) => n.id === npcId);
+        taskCareerId = currentJob.careerId ?? careerForRole(employer?.role ?? 'merchant');
+        const usedToday = currentJob.dailyTaskDay === currentPlayer.day ? currentJob.dailyTaskIds ?? [] : [];
+        taskToOffer = getDailyCareerTasks(taskCareerId, currentPlayer.day, 3).find((task) => !usedToday.includes(task.id)) ?? null;
+        if (taskToOffer) {
+          const zoneToWorkId: Record<string, string> = {
+            'السوق المسقوف': 'souk', 'الورشة': 'forge', 'خان القوافل': 'khan',
+            'المزرعة': 'farm', 'بوابة المدينة': 'souk', 'دار الحكمة': 'library',
+            'الإسطبل': 'stables', 'البيوت': 'home', 'السبيل': 'mosque', 'ساحة الحرفيين': 'souk',
+          };
+          const candidates = npcsRef.current.filter((n) => n.id !== npcId && !['bandit', 'guard', 'qadi'].includes(n.role));
+          const preferred = candidates.filter((n) => n.workZoneId === zoneToWorkId[taskToOffer!.targetZoneAr]);
+          const pool = preferred.length ? preferred : candidates;
+          const seed = [...taskToOffer.id].reduce((sum, char) => sum + char.charCodeAt(0), currentPlayer.day);
+          taskRecipient = pool.length ? pool[seed % pool.length] : null;
+          if (taskRecipient) {
+            taskIntent = 'offer';
+            effectiveNpcReply = `لديّ لك تكليف اليوم: «${taskToOffer.titleAr}». عليك استلام الطرد مني أولًا، ثم إيصاله إلى ${taskRecipient.nameAr} في ${taskToOffer.targetZoneAr}. أجر المهمة ${taskToOffer.reward} درهمًا، ولا تُدفع المكافأة إلا بعد تسليم الأمانة.`;
+          } else {
+            taskIntent = 'limit';
+            effectiveNpcReply = 'لا أجد من يستلم هذه الأمانة الآن. عد إليّ لاحقًا.';
+          }
+        } else {
+          taskIntent = 'limit';
+          effectiveNpcReply = 'أحسنت في عملك اليوم؛ أنجزت المهام الثلاث المتاحة لهذا اليوم. عد إليّ بعد الفجر لتكليفات جديدة.';
+        }
+      }
+    }
+
     setNpcs((prev) =>
       prev.map((n) => {
         if (n.id !== npcId) return n;
@@ -684,7 +728,7 @@ export function App() {
           {
             id: `m_${Date.now()}_n`,
             sender: 'npc' as const,
-            text: npcReply,
+            text: effectiveNpcReply,
             timestamp: nowTime,
             moodDelta: affectionDelta,
           },
@@ -743,6 +787,79 @@ export function App() {
       }));
     }
 
+    if (taskIntent === 'offer' && taskToOffer && taskRecipient) {
+      setPlayer((p) => {
+        if (!p.job || p.job.activeTask) return p;
+        const used = p.job.dailyTaskDay === p.day ? p.job.dailyTaskIds ?? [] : [];
+        if (used.length >= 3) return p;
+        return {
+          ...p,
+          job: {
+            ...p.job,
+            careerId: taskCareerId,
+            activeTask: {
+              taskId: taskToOffer!.id,
+              titleAr: taskToOffer!.titleAr,
+              briefAr: taskToOffer!.briefAr,
+              itemAr: taskToOffer!.itemAr,
+              targetNpcId: taskRecipient!.id,
+              targetNpcNameAr: taskRecipient!.nameAr,
+              targetZoneAr: taskToOffer!.targetZoneAr,
+              reward: taskToOffer!.reward,
+              status: 'awaiting_pickup',
+              acceptedDay: p.day,
+            },
+            dailyTaskDay: p.day,
+            dailyTaskIds: [...used, taskToOffer!.id],
+            dailyTasksCompleted: p.job.dailyTaskDay === p.day ? p.job.dailyTasksCompleted ?? 0 : 0,
+          },
+        };
+      });
+      pushToast('تكليف جديد 📦', `استلم الطرد من ${currentJob?.employerNameAr} ثم أوصله إلى ${taskRecipient.nameAr}. المكافأة: ${taskToOffer.reward} درهم.`, 'gold');
+    } else if (taskIntent === 'pickup') {
+      setPlayer((p) => {
+        const job = p.job;
+        if (!job?.activeTask || job.activeTask.status !== 'awaiting_pickup' || job.employerId !== npcId) return p;
+        return {
+          ...p,
+          inventory: addItemToInventory(p.inventory, 'career_parcel', 1),
+          job: { ...job, activeTask: { ...job.activeTask, status: 'carrying' } },
+        };
+      });
+      pushToast('استلمت الأمانة 📦', 'أُضيف طرد العمل إلى حقيبتك. سلّمه إلى الشخص المحدد لتحصل على أجرك.', 'emerald');
+    } else if (taskIntent === 'deliver') {
+      let deliveredReward = 0;
+      setPlayer((p) => {
+        const job = p.job;
+        const active = job?.activeTask;
+        const parcel = p.inventory.find((slot) => slot.itemId === 'career_parcel' && slot.quantity > 0);
+        if (!job || !active || active.status !== 'carrying' || active.targetNpcId !== npcId || !parcel) return p;
+        deliveredReward = active.reward;
+        return {
+          ...p,
+          inventory: removeItemFromInventory(p.inventory, 'career_parcel', 1),
+          dirhams: p.dirhams + active.reward,
+          reputation: Math.min(100, p.reputation + 2),
+          score: p.score + active.reward * 2,
+          energy: Math.max(0, p.energy - 6),
+          job: {
+            ...job,
+            activeTask: null,
+            dailyTasksCompleted: (job.dailyTaskDay === p.day ? job.dailyTasksCompleted ?? 0 : 0) + 1,
+            dailyTaskDay: p.day,
+          },
+        };
+      });
+      if (deliveredReward > 0) {
+        soundEngine.playCoins();
+        pushToast('تم تسليم المهمة بنجاح!', `استلم المستفيد الأمانة وربحت ${deliveredReward} درهمًا (+سمعة ونقاط سيرة).`, 'emerald');
+      } else {
+        pushToast('تعذّر التسليم', 'تأكد أنك تحمل طرد المهمة الصحيح قبل التسليم.', 'crimson');
+      }
+    } else if (taskIntent === 'limit') {
+      pushToast('لا توجد مهمة متاحة', effectiveNpcReply, 'gold');
+    }
+
     if (specialAction?.type === 'offer_job') {
       const npc = npcsRef.current.find((n) => n.id === npcId);
       if (npc) {
@@ -769,10 +886,15 @@ export function App() {
             shiftEndHour: 19,
             consecutiveMissedDays: 0,
             totalShiftsCompleted: 0,
+            careerId: careerForRole(npc.role),
+            activeTask: null,
+            dailyTaskIds: [],
+            dailyTaskDay: p.day,
+            dailyTasksCompleted: 0,
           },
         }));
         soundEngine.playCoins();
-        pushToast('تم توظيفك! 💼', `التحقت بعمل لدى ${npc.nameAr} بأجر يومي ${specialAction.wage} درهم. راجع قائمة «الالتزامات».`, 'emerald');
+        pushToast('تم توظيفك! 💼', `التحقت بعمل لدى ${npc.nameAr}. تحدث معه واطلب تكليفك الأول؛ الأجر يُدفع عند تسليم المهمة.`, 'emerald');
       }
     } else if (specialAction?.type === 'share_tip') {
       pushToast('سرّ تجاري من صديق 🤝', specialAction.tipAr, 'lapis');
@@ -1317,37 +1439,6 @@ export function App() {
               player={player}
               npcs={npcs}
               onClose={() => setLifeOpen(false)}
-              onHire={(j) => {
-                setPlayer((p) => ({
-                  ...p,
-                  job: {
-                    employerId: j.employerId, employerNameAr: j.employerName, titleAr: j.title, zoneId: j.zoneId,
-                    dailyWage: j.wage, taskDescriptionAr: j.task, requiredActions: 1, completedActionsToday: 0,
-                    shiftEndHour: 19, consecutiveMissedDays: 0, totalShiftsCompleted: 0,
-                  },
-                }));
-                pushToast('تم قبولك 💼', `روح مكان الشغل وابدأ الوردية من الديوان.`, 'emerald');
-              }}
-              onQuit={() => setPlayer((p) => ({ ...p, job: null, reputation: Math.max(0, p.reputation - 3) }))}
-              onShiftDone={(hits) => {
-                const job = player.job;
-                if (!job) return;
-                const passed = hits >= 3;
-                const pay = passed ? Math.round((job.dailyWage * hits) / 5) : 0;
-                if (pay) soundEngine.playCoins();
-                setPlayer((p) => ({
-                  ...p,
-                  dirhams: p.dirhams + pay,
-                  energy: Math.max(0, p.energy - 25),
-                  hygiene: Math.max(0, p.hygiene - 12),
-                  hour: Math.min(23.9, p.hour + 4),
-                  score: p.score + hits * 10,
-                  reputation: Math.max(0, Math.min(100, p.reputation + (passed ? 2 : -3))),
-                  life: { ...p.life, workDay: p.day },
-                  job: p.job ? { ...p.job, completedActionsToday: passed ? 1 : 0 } : null,
-                }));
-                pushToast(passed ? 'خلصت الوردية' : 'شغل رديء', passed ? `نجحت ${hits}/5 وقبضت ${pay} درهم.` : 'لم تقبض أجراً اليوم.', passed ? 'emerald' : 'crimson');
-              }}
               onBorrow={(i) => {
                 const l = LOANS[i];
                 setPlayer((p) => ({ ...p, dirhams: p.dirhams + l.amount, life: { ...p.life, loan: { amount: l.amount, repay: l.repay, dueDay: p.day + l.days } } }));

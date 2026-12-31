@@ -1,5 +1,5 @@
-import { DailyNewsItem, NPCData, PlayerState } from '../types/game';
-import { GROQ_API_KEY, GROQ_ENDPOINT, GROQ_MODEL } from '../config/ai';
+import { DailyNewsItem, NPCData, PlayerState } from './game';
+import { GROQ_API_KEY, GROQ_ENDPOINT, GROQ_MODEL } from './ai';
 
 export interface DialogueEvaluationResult {
   replyAr: string;

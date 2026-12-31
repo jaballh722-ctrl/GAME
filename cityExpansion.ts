@@ -1,4 +1,4 @@
-import { LandmarkZone, NPCData, PersonalityTrait } from '../types/game';
+import { LandmarkZone, NPCData, PersonalityTrait } from './game';
 
 export interface PlaceAction {
   label: string;

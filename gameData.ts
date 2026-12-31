@@ -5,8 +5,8 @@ import {
   LandmarkZone,
   NPCData,
   PlayerState,
-} from '../types/game';
-import { createLifeState } from '../systems/LifeSystems';
+} from './game';
+import { createLifeState } from './LifeSystems';
 import { createExtraNPCs, EXTRA_ZONES } from './cityExpansion';
 
 export const ITEMS: Record<string, ItemDefinition> = {
@@ -247,6 +247,14 @@ export const ITEMS: Record<string, ItemDefinition> = {
     basePrice: 20,
     icon: '🏺',
     shopAvailable: true,
+  },
+  career_parcel: {
+    id: 'career_parcel',
+    nameAr: 'طرد عمل مختوم',
+    descriptionAr: 'أمانة خاصة بمهمة عمل جارية. لا يمكن بيعها؛ سلّمها إلى الشخص المحدد لتحصل على أجرك.',
+    category: 'material',
+    basePrice: 0,
+    icon: '📦',
   },
 };
 
