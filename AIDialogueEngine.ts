@@ -351,8 +351,12 @@ ${npc.relations?.length ? `علاقاتك بأهل المدينة: ${npc.relatio
 ما تفعله الآن: ${npc.activityAr ?? 'عملك المعتاد'}.
 رد اللاعب الأخير: "${playerText}"`;
 
-  // PRIMARY: Groq LLM with per-NPC personality + short conversation memory
+  // PRIMARY: Groq LLM with per-NPC personality + short conversation memory.
+  // If the local key is missing or rejected, report the reason in DevTools instead of failing silently.
   try {
+    if (!GROQ_API_KEY) {
+      console.warn('[NPC AI] Missing VITE_GROQ_API_KEY. Add it to .env.local and restart Vite.');
+    } else {
     const memory = npc.chatHistory
       .filter((m) => m.sender !== 'system')
       .slice(-8)
@@ -382,9 +386,13 @@ ${npc.relations?.length ? `علاقاتك بأهل المدينة: ${npc.relatio
       const data = await groqRes.json();
       const text = data?.choices?.[0]?.message?.content;
       if (text && String(text).trim().length > 4) aiText = String(text).trim();
+    } else {
+      const errorBody = await groqRes.text().catch(() => '');
+      console.warn('[NPC AI] Groq request failed:', groqRes.status, errorBody.slice(0, 240));
     }
-  } catch {
-    // fall through to other providers / local engine
+    }
+  } catch (error) {
+    console.warn('[NPC AI] Groq request error:', error instanceof Error ? error.message : 'Unknown network error');
   }
 
   try {
