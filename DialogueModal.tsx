@@ -20,6 +20,7 @@ interface DialogueModalProps {
   anthropicApiKey: string;
   onSaveApiKey: (key: string) => void;
   onClose: () => void;
+  onTaskAction: (npcId: string, action: 'pickup' | 'deliver') => void;
   onDialogueOutcome: (params: {
     npcId: string;
     playerText: string;
@@ -39,6 +40,7 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
   anthropicApiKey,
   onSaveApiKey,
   onClose,
+  onTaskAction,
   onDialogueOutcome,
 }) => {
   const [inputText, setInputText] = useState('');
@@ -61,6 +63,14 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
       : player.job?.employerId === npc.id && !player.job.activeTask
       ? 'هل لديك مهمة جديدة لي اليوم؟'
       : null;
+  const activeTask = player.job?.activeTask ?? null;
+  const taskAction: 'pickup' | 'deliver' | null =
+    activeTask && player.job?.employerId === npc.id && activeTask.status === 'awaiting_pickup'
+      ? 'pickup'
+      : activeTask && activeTask.targetNpcId === npc.id && activeTask.status === 'carrying'
+      ? 'deliver'
+      : null;
+
   const quickPrompts = [
     'السلام عليكم ورحمة الله، كيف حالك اليوم؟',
     'هل لديك عمل يومي أو وردية أستطيع القيام بها؟',
@@ -283,6 +293,21 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
             </div>
           )}
         </div>
+
+        {taskAction && activeTask && (
+          <div className="px-4 py-3 bg-emerald-950/45 border-t border-emerald-400/35">
+            <div className="text-xs text-emerald-100 mb-2 leading-relaxed">
+              <strong className="text-emerald-300">مهمة نشطة: {activeTask.titleAr}</strong>
+              <p className="mt-1">{taskAction === 'pickup' ? 'هذا هو صاحب العمل. اضغط لاستلام الأمانة وبدء المهمة.' : activeTask.briefAr}</p>
+            </div>
+            <button
+              onClick={() => onTaskAction(npc.id, taskAction)}
+              className="w-full brass-btn py-2.5 rounded-xl text-sm font-extrabold cursor-pointer"
+            >
+              {taskAction === 'pickup' ? '📦 استلام طرد المهمة' : '✅ تنفيذ وتسليم المهمة'}
+            </button>
+          </div>
+        )}
 
         {/* Quick Prompt Chips */}
         <div className="px-3 py-2 bg-black/35 border-t border-amber-500/20 flex gap-1.5 overflow-x-auto">
