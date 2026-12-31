@@ -49,6 +49,16 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
   const [apiDraft, setApiDraft] = useState(anthropicApiKey);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Show task controls only to the correct employer or delivery recipient.
+  const activeTask = player.job?.activeTask ?? null;
+  const taskAction: 'pickup' | 'deliver' | null = !activeTask
+    ? null
+    : activeTask.status === 'awaiting_pickup' && player.job?.employerId === npc.id
+    ? 'pickup'
+    : activeTask.status === 'carrying' && activeTask.targetNpcId === npc.id
+    ? 'deliver'
+    : null;
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
