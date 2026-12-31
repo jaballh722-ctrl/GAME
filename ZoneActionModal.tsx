@@ -13,10 +13,10 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { ITEMS, LANDMARK_ZONES } from '../data/gameData';
-import { PLACE_ACTIONS, PlaceAction } from '../data/cityExpansion';
-import { DailyNewsItem, PlayerState } from '../types/game';
-import { getDynamicItemPrice } from '../systems/DailyNewsEngine';
+import { ITEMS, LANDMARK_ZONES } from './gameData';
+import { PLACE_ACTIONS, PlaceAction } from './cityExpansion';
+import { DailyNewsItem, PlayerState } from './game';
+import { getDynamicItemPrice } from './DailyNewsEngine';
 
 interface ZoneActionModalProps {
   zoneId: string;
