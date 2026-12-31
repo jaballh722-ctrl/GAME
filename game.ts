@@ -180,6 +180,7 @@ export interface CareerTaskProgress {
   targetNpcNameAr: string;
   targetZoneAr: string;
   reward: number;
+  eventAr?: string;
   status: 'awaiting_pickup' | 'carrying';
   acceptedDay: number;
 }
