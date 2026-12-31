@@ -380,6 +380,7 @@ ${npc.relations?.length ? `علاقاتك بأهل المدينة: ${npc.relatio
         temperature: 0.85,
         max_completion_tokens: 900,
         reasoning_effort: 'low',
+        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: systemPrompt },
           ...memory,
