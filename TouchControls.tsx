@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { MessageSquare, Swords, Sparkles, Hand } from 'lucide-react';
-import { NearbyInteraction } from '../types/game';
+import { NearbyInteraction } from './game';
 
 interface TouchControlsProps {
   visible: boolean;

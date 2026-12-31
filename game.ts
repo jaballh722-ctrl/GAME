@@ -1,4 +1,4 @@
-import type { LifeState } from '../systems/LifeSystems';
+import type { LifeState } from './LifeSystems';
 
 export type ItemCategory =
   | 'food'
@@ -171,6 +171,19 @@ export interface NPCData {
   activityAr?: string;
 }
 
+export interface CareerTaskProgress {
+  taskId: string;
+  titleAr: string;
+  briefAr: string;
+  itemAr: string;
+  targetNpcId: string;
+  targetNpcNameAr: string;
+  targetZoneAr: string;
+  reward: number;
+  status: 'awaiting_pickup' | 'carrying';
+  acceptedDay: number;
+}
+
 export interface JobState {
   employerId: string;
   employerNameAr: string;
@@ -183,6 +196,11 @@ export interface JobState {
   shiftEndHour: number;
   consecutiveMissedDays: number;
   totalShiftsCompleted: number;
+  careerId?: 'blacksmith' | 'merchant' | 'carpenter' | 'builder' | 'farmer' | 'apothecary' | 'porter' | 'scribe' | 'water_carrier' | 'jeweler';
+  activeTask?: CareerTaskProgress | null;
+  dailyTaskIds?: string[];
+  dailyTaskDay?: number;
+  dailyTasksCompleted?: number;
 }
 
 export interface FarmPlotState {

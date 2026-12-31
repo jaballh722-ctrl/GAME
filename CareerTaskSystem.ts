@@ -23,3 +23,20 @@ export function getCareerTasks(career:CareerId):CareerTask[]{ return CAREER_TASK
 export function getDailyCareerTasks(career:CareerId,day:number,count=3):CareerTask[]{ const own=getCareerTasks(career); const pool=[...own,...SHARED_TASK_CATALOG]; const seed=(day*7919+career.length*101); const shuffled=[...pool].sort((a,b)=>hash(a.id+seed)-hash(b.id+seed)); const selected:CareerTask[]=[]; const shared=shuffled.find(t=>t.shared); if(shared) selected.push(shared); for(const task of shuffled){if(selected.length>=count)break;if(!selected.some(s=>s.id===task.id))selected.push(task);} return selected.slice(0,count); }
 function hash(value:string):number{let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 export function validateCareerCatalog():boolean { return (Object.keys(CAREER_TASK_CATALOG) as CareerId[]).every(c=>CAREER_TASK_CATALOG[c].length===30 && new Set(CAREER_TASK_CATALOG[c].map(t=>t.id)).size===30) && SHARED_TASK_CATALOG.length===10; }
+
+
+export function careerForRole(role: string): CareerId {
+  const map: Record<string, CareerId> = {
+    blacksmith: 'blacksmith',
+    merchant: 'merchant',
+    farmer: 'farmer',
+    apothecary: 'apothecary',
+    fisherman: 'water_carrier',
+    stablemaster: 'porter',
+    scholar: 'scribe',
+    weaver: 'carpenter',
+    innkeeper: 'merchant',
+    citizen: 'porter',
+  };
+  return map[role] ?? 'merchant';
+}

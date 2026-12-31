@@ -2,7 +2,6 @@ import React from 'react';
 import {
   AlertTriangle,
   Briefcase,
-  Clock,
   Coins,
   Home,
   ScrollText,
@@ -10,7 +9,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { DailyNewsItem, PlayerState } from '../types/game';
+import { DailyNewsItem, PlayerState } from './game';
 
 interface CommitmentsModalProps {
   player: PlayerState;
@@ -25,9 +24,6 @@ export const CommitmentsModal: React.FC<CommitmentsModalProps> = ({
   pastNews,
   onClose,
 }) => {
-  const remainingShiftHours = player.job
-    ? Math.max(0, player.job.shiftEndHour - player.hour)
-    : 0;
 
   const urgentNeeds: { label: string; detail: string; severity: 'high' | 'medium' }[] = [];
   if (player.health < 45) {
@@ -103,41 +99,40 @@ export const CommitmentsModal: React.FC<CommitmentsModalProps> = ({
 
           {/* 2-Column Grid: Job Shift & Debts/Fines */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {/* Active Job Shift */}
+            {/* Active Career Contract */}
             <div className="rounded-xl bg-black/35 border border-amber-500/30 p-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-extrabold text-amber-200 flex items-center gap-1.5">
                   <Briefcase className="w-4 h-4 text-amber-400" />
-                  الوظيفة والوردية اليومية
+                  العمل والمهام
                 </h3>
                 {player.job && (
                   <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-400/40 text-emerald-300 font-bold">
-                    +{player.job.dailyWage} درهم/يوم
+                    {player.job.dailyTasksCompleted ?? 0}/3 مهام اليوم
                   </span>
                 )}
               </div>
-
               {player.job ? (
                 <div className="space-y-2 text-xs text-amber-100/90">
                   <p className="font-bold text-amber-300 text-sm">{player.job.titleAr}</p>
                   <p className="text-amber-200/75">صاحب العمل: {player.job.employerNameAr}</p>
-                  <p>المهمة اليومية: {player.job.taskDescriptionAr}</p>
-                  <div className="flex items-center justify-between bg-black/40 rounded-lg px-2.5 py-2 border border-amber-500/20">
-                    <span>إنجاز اليوم: <strong className="text-amber-300">{player.job.completedActionsToday}/{player.job.requiredActions}</strong></span>
-                    <span className="flex items-center gap-1 text-teal-300">
-                      <Clock className="w-3.5 h-3.5" />
-                      متبقي {remainingShiftHours.toFixed(1)} ساعة
-                    </span>
-                  </div>
-                  {player.job.consecutiveMissedDays > 0 && (
-                    <p className="text-rose-300 font-bold">
-                      ⚠️ تحذير: تغيبّت {player.job.consecutiveMissedDays} يوم! الغياب يومين متتاليين يعني الطرد وخسارة السمعة.
-                    </p>
+                  {player.job.activeTask ? (
+                    <>
+                      <p className="font-bold">التكليف: {player.job.activeTask.titleAr}</p>
+                      <p>{player.job.activeTask.briefAr}</p>
+                      <p className="text-teal-300">
+                        {player.job.activeTask.status === 'awaiting_pickup'
+                          ? 'ارجع إلى صاحب العمل وتحدث معه لاستلام الطرد.'
+                          : `احمل الطرد إلى ${player.job.activeTask.targetNpcNameAr} في ${player.job.activeTask.targetZoneAr} ثم تحدث إليه لتسليمه.`}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-amber-200/80">لا توجد مهمة جارية. تحدث إلى {player.job.employerNameAr} واطلب مهمة جديدة؛ لديك حتى ثلاث مهام يومياً.</p>
                   )}
                 </div>
               ) : (
                 <p className="text-xs text-amber-200/70 leading-relaxed">
-                  أنت تعمل حراً لنفسك حالياً. يمكنك التحدث إلى الحارث التاجر، ضرّار الحدّاد، منصور الفلّاح، سالم الصياد، أو طريف في الإسطبلات وطلب عمل يومي في الحوار الحر.
+                  لا تعمل لدى أحد حالياً. اقترب من صاحب حرفة وتحدث معه واطلب وظيفة؛ التوظيف والمهام أصبحا عبر الحوار.
                 </p>
               )}
             </div>

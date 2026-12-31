@@ -10,8 +10,8 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { DailyNewsItem, NPCData, PlayerState } from '../types/game';
-import { evaluateDialogue } from '../systems/AIDialogueEngine';
+import { DailyNewsItem, NPCData, PlayerState } from './game';
+import { evaluateDialogue } from './AIDialogueEngine';
 
 interface DialogueModalProps {
   npc: NPCData;
@@ -53,9 +53,18 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
     }
   }, [npc.chatHistory, isThinking]);
 
+  const careerPrompt =
+    player.job?.activeTask?.status === 'awaiting_pickup' && player.job.employerId === npc.id
+      ? 'استلمت الطرد، أعطني الأمانة'
+      : player.job?.activeTask?.status === 'carrying' && player.job.activeTask.targetNpcId === npc.id
+      ? 'جئت بالطرد، تفضل استلم الأمانة'
+      : player.job?.employerId === npc.id && !player.job.activeTask
+      ? 'هل لديك مهمة جديدة لي اليوم؟'
+      : null;
   const quickPrompts = [
     'السلام عليكم ورحمة الله، كيف حالك اليوم؟',
     'هل لديك عمل يومي أو وردية أستطيع القيام بها؟',
+    ...(careerPrompt ? [careerPrompt] : []),
     'ما رأيك بأخبار السوق والقوافل اليوم؟',
     npc.eligibleSpouse ? 'أرغب في التقدم لطلب الخطبة بالحلال والاحترام' : 'حدثني عن حكمة الحياة في هذه المدينة',
     'هل من خصم للتجار الأصدقاء؟',

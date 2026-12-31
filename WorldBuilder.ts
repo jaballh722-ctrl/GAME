@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LANDMARK_ZONES } from '../data/gameData';
+import { LANDMARK_ZONES } from './gameData';
 import { createArabicSignSprite, ProceduralTextures } from './TextureFactory';
 import { CatEntity, createCamelMesh, createHorseMesh, createStrayCatMesh } from './CharacterFactory';
 

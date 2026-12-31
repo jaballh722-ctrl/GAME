@@ -11,9 +11,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ITEMS } from '../data/gameData';
-import { DailyNewsItem, PlayerState } from '../types/game';
-import { getDynamicItemPrice } from '../systems/DailyNewsEngine';
+import { ITEMS } from './gameData';
+import { DailyNewsItem, PlayerState } from './game';
+import { getDynamicItemPrice } from './DailyNewsEngine';
 
 interface InventoryModalProps {
   player: PlayerState;
@@ -46,7 +46,8 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [stallPriceInput, setStallPriceInput] = useState<string>('24');
 
-  const sellableItems = player.inventory.filter((slot) => slot.quantity > 0);
+  const inventoryItems = player.inventory.filter((slot) => slot.quantity > 0);
+  const sellableItems = inventoryItems.filter((slot) => slot.itemId !== 'career_parcel');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/65 backdrop-blur-sm">
@@ -106,7 +107,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-4">
           {tab === 'bag' ? (
-            sellableItems.length === 0 ? (
+            inventoryItems.length === 0 ? (
               <div className="text-center py-12 text-amber-200/70">
                 <ShoppingBag className="w-10 h-10 mx-auto mb-2 opacity-50" />
                 <p className="font-amiri text-xl">حقيبتك فارغة حالياً.</p>
@@ -114,7 +115,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {sellableItems.map((slot) => {
+                {inventoryItems.map((slot) => {
                   const item = ITEMS[slot.itemId];
                   if (!item) return null;
                   const isEquipped =
