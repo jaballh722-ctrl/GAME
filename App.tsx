@@ -689,12 +689,16 @@ export function App() {
       return;
     }
 
-    let reward = 0;
+    const parcelExists = current.inventory.some((slot) => slot.itemId === 'career_parcel' && slot.quantity > 0);
+    if (!parcelExists) {
+      pushToast('الطرد غير موجود', 'ارجع إلى صاحب العمل واستلم طرد هذه المهمة أولاً.', 'crimson');
+      return;
+    }
+    const reward = task.reward;
     setPlayer((p) => {
       const currentTask = p.job?.activeTask;
       const parcel = p.inventory.find((slot) => slot.itemId === 'career_parcel' && slot.quantity > 0);
       if (!p.job || !currentTask || currentTask.status !== 'carrying' || currentTask.targetNpcId !== npcId || !parcel) return p;
-      reward = currentTask.reward;
       return {
         ...p,
         inventory: removeItemFromInventory(p.inventory, 'career_parcel', 1),
@@ -787,6 +791,10 @@ export function App() {
           const pool = preferred.length ? preferred : candidates;
           const seed = [...taskToOffer.id].reduce((sum, char) => sum + char.charCodeAt(0), currentPlayer.day);
           taskRecipient = pool.length ? pool[seed % pool.length] : null;
+           if (taskRecipient) {
+             const recipientZone = LANDMARK_ZONES.find((zone) => zone.id === taskRecipient!.workZoneId);
+             if (recipientZone) taskToOffer = { ...taskToOffer!, targetZoneAr: recipientZone.nameAr };
+           }
           if (taskRecipient) {
             taskIntent = 'offer';
             effectiveNpcReply = `لديّ لك تكليف اليوم: «${taskToOffer.titleAr}». عليك استلام الطرد مني أولًا، ثم إيصاله إلى ${taskRecipient.nameAr} في ${taskToOffer.targetZoneAr}. أجر المهمة ${taskToOffer.reward} درهمًا، ولا تُدفع المكافأة إلا بعد تسليم الأمانة.`;
