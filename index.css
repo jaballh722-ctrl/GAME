@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+:root {
+  --sand-gold: #e6a832;
+  --brass-bright: #f4c861;
+  --lapis-deep: #123e54;
+  --turquoise-tile: #1f9aa3;
+  --crimson-silk: #b8293d;
+  --emerald-oasis: #1f8a58;
+  --terracotta: #c85a2d;
+  --oud-dark: #140c08;
+  --oud-panel: rgba(24, 15, 10, 0.9);
+  --parchment: #f7ecd7;
+  --parchment-muted: #d6c3a1;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+  background-color: var(--oud-dark);
+  color: var(--parchment);
+}
+
+.font-amiri {
+  font-family: 'Amiri', Georgia, serif;
+}
+
+.font-cairo {
+  font-family: 'Cairo', system-ui, sans-serif;
+}
+
+/* Custom Arabesque Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(18, 10, 6, 0.85);
+  border-radius: 6px;
+  border: 1px solid rgba(230, 168, 50, 0.14);
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #c98d24, #8f5c14);
+  border-radius: 6px;
+  border: 1px solid rgba(244, 200, 97, 0.35);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #f0ba4a, #b87b1e);
+}
+
+/* Ornate Islamic Panel Styling */
+.islamic-panel {
+  background: linear-gradient(165deg, rgba(31, 19, 13, 0.94) 0%, rgba(18, 11, 8, 0.96) 100%);
+  border: 1px solid rgba(230, 168, 50, 0.42);
+  box-shadow:
+    0 12px 38px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(244, 200, 97, 0.2),
+    inset 0 0 28px rgba(21, 122, 140, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.islamic-tile-bar {
+  background-image:
+    radial-gradient(circle at 12px 50%, rgba(31, 154, 163, 0.35) 2px, transparent 2.5px),
+    linear-gradient(90deg, rgba(230, 168, 50, 0.12), rgba(31, 154, 163, 0.22), rgba(230, 168, 50, 0.12));
+  background-size: 24px 100%, 100% 100%;
+}
+
+.brass-btn {
+  background: linear-gradient(180deg, #d89b2b 0%, #9b6513 100%);
+  border: 1px solid #f4c861;
+  color: #160d07;
+  text-shadow: 0 1px 0 rgba(255, 232, 178, 0.45);
+  box-shadow: 0 4px 14px rgba(216, 155, 43, 0.28), inset 0 1px 0 rgba(255, 240, 200, 0.45);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.brass-btn:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 6px 20px rgba(244, 200, 97, 0.38), inset 0 1px 0 rgba(255, 244, 214, 0.6);
+}
+
+.brass-btn:active {
+  transform: scale(0.97);
+}
+
+.lapis-btn {
+  background: linear-gradient(180deg, #1b697a 0%, #103c4a 100%);
+  border: 1px solid rgba(63, 199, 209, 0.55);
+  color: #f7ecd7;
+  box-shadow: 0 4px 14px rgba(16, 60, 74, 0.45), inset 0 1px 0 rgba(120, 230, 238, 0.25);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.lapis-btn:hover {
+  filter: brightness(1.14);
+}
+
+.lapis-btn:active {
+  transform: scale(0.97);
+}
+
+.crimson-btn {
+  background: linear-gradient(180deg, #b8293d 0%, #7d1726 100%);
+  border: 1px solid rgba(244, 125, 140, 0.5);
+  color: #fff3e6;
+  box-shadow: 0 4px 14px rgba(184, 41, 61, 0.35);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.crimson-btn:hover {
+  filter: brightness(1.12);
+}
+
+@keyframes gentlePulse {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.animate-gentle-pulse {
+  animation: gentlePulse 2.4s ease-in-out infinite;
+}
