@@ -1032,6 +1032,83 @@ export function App() {
         law: { ...p.law, wantedLevel: Math.max(1, p.law.wantedLevel) },
       }));
       pushToast('بلاغ للعسس!', 'أبلغت الشخصية حرس المدينة عن سلوكك الوقح!', 'crimson');
+    } else if (specialAction?.type === 'request_loan') {
+      const npc = npcsRef.current.find((n) => n.id === npcId);
+      if (npc) {
+        const available = npc.walletBalance ?? (npc.role === 'merchant' || npc.role === 'innkeeper' ? 180 : npc.role === 'blacksmith' || npc.role === 'apothecary' ? 100 : 45);
+        const requested = Math.max(1, Math.min(100, specialAction.amount));
+        if (npc.affection < 35 || (npc.loanOutstanding ?? 0) > 0 || available < requested) {
+          pushToast('تعذّر الحصول على السلفة', npc.affection < 35 ? 'لا يثق بك بما يكفي لإقراضك الآن.' : (npc.loanOutstanding ?? 0) > 0 ? 'لديك دين سابق لهذه الشخصية؛ سدّده أولاً.' : 'ليس معه مال كافٍ لإقراضك.', 'crimson');
+        } else {
+          setNpcs((prev) => prev.map((n) => n.id !== npcId ? n : {
+            ...n,
+            walletBalance: available - requested,
+            loanOutstanding: (n.loanOutstanding ?? 0) + requested,
+          }));
+          setPlayer((p) => ({ ...p, dirhams: p.dirhams + requested }));
+          soundEngine.playCoins();
+          pushToast('تمت السلفة 💰', `أقرضك ${npc.nameAr} مبلغ ${requested} درهماً. تذكّر أن تردّه إليه لاحقاً.`, 'emerald');
+        }
+      }
+    } else if (specialAction?.type === 'repay_loan') {
+      const npc = npcsRef.current.find((n) => n.id === npcId);
+      const debt = npc?.loanOutstanding ?? 0;
+      const requested = specialAction.amount > 0 ? specialAction.amount : debt;
+      const paid = Math.min(debt, requested, currentPlayer.dirhams);
+      if (!npc || debt <= 0 || paid <= 0) {
+        pushToast('لا يوجد سداد ممكن', debt <= 0 ? 'لا يوجد دين مسجل لهذه الشخصية.' : 'ليس معك مال كافٍ للسداد.', 'gold');
+      } else {
+        setNpcs((prev) => prev.map((n) => n.id !== npcId ? n : {
+          ...n,
+          walletBalance: (n.walletBalance ?? 0) + paid,
+          loanOutstanding: Math.max(0, (n.loanOutstanding ?? 0) - paid),
+        }));
+        setPlayer((p) => ({ ...p, dirhams: p.dirhams - paid }));
+        soundEngine.playCoins();
+        pushToast('تم سداد الدين', `أعدت إلى ${npc.nameAr} مبلغ ${paid} درهماً.`, 'emerald');
+      }
+    } else if (specialAction?.type === 'give_money') {
+      const npc = npcsRef.current.find((n) => n.id === npcId);
+      const amount = Math.max(0, Math.min(500, specialAction.amount));
+      if (!npc || amount <= 0) {
+        pushToast('حدد مبلغاً أولاً', 'اذكر كم درهماً تريد أن تعطيه لهذه الشخصية.', 'gold');
+      } else if (currentPlayer.dirhams < amount) {
+        pushToast('لا تملك هذا المبلغ', `معك ${currentPlayer.dirhams} درهماً فقط.`, 'crimson');
+      } else {
+        setPlayer((p) => ({ ...p, dirhams: p.dirhams - amount }));
+        setNpcs((prev) => prev.map((n) => n.id !== npcId ? n : {
+          ...n,
+          walletBalance: (n.walletBalance ?? (n.role === 'merchant' || n.role === 'innkeeper' ? 180 : 45)) + amount,
+          affection: Math.min(100, n.affection + (amount >= 20 ? 5 : 2)),
+        }));
+        soundEngine.playCoins();
+        pushToast('وصلت الهدية 💝', `أعطيت ${npc.nameAr} مبلغ ${amount} درهماً.`, 'emerald');
+      }
+    } else if (specialAction?.type === 'request_food') {
+      const npc = npcsRef.current.find((n) => n.id === npcId);
+      const food = ITEMS[specialAction.itemId];
+      if (npc && food) {
+        const wallet = npc.walletBalance ?? (npc.role === 'innkeeper' || npc.role === 'merchant' || npc.role === 'farmer' || npc.role === 'fisherman' ? 100 : 25);
+        const price = npc.affection >= 65 ? 0 : food.basePrice;
+        if (wallet < price) {
+          pushToast('ليس لديه طعام فائض', `${npc.nameAr} لا يستطيع توفير ${food.nameAr} الآن.`, 'gold');
+        } else if (price > 0 && currentPlayer.dirhams < price) {
+          pushToast('لا تملك ثمن الطعام', `ثمن ${food.nameAr} هو ${price} دراهم.`, 'crimson');
+        } else {
+          setNpcs((prev) => prev.map((n) => n.id !== npcId ? n : {
+            ...n,
+            walletBalance: Math.max(0, (n.walletBalance ?? wallet) - price),
+            affection: price === 0 ? Math.min(100, n.affection + 2) : n.affection,
+          }));
+          setPlayer((p) => ({
+            ...p,
+            dirhams: p.dirhams - price,
+            inventory: addItemToInventory(p.inventory, food.id, 1),
+          }));
+          if (price > 0) soundEngine.playCoins();
+          pushToast(price === 0 ? 'ضيافة كريمة 🍞' : 'اشتريت الطعام 🍞', `${npc.nameAr} أعطاك ${food.nameAr}${price > 0 ? ` مقابل ${price} دراهم` : ' مجاناً تقديراً لصداقتك'}.`, 'emerald');
+        }
+      }
     }
 
     if (walkedAway) {
