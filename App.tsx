@@ -646,6 +646,90 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [started, player.health, nearbyInteractions]);
 
+  // Direct, deterministic career-task interaction (does not depend on AI wording).
+  const handleTaskAction = (npcId: string, action: 'pickup' | 'deliver') => {
+    const current = playerRef.current;
+    const job = current.job;
+    const task = job?.activeTask;
+    if (!job || !task) {
+      pushToast('لا توجد مهمة نشطة', 'اطلب تكليفاً جديداً من صاحب عملك أولاً.', 'gold');
+      return;
+    }
+
+    if (action === 'pickup') {
+      if (npcId !== job.employerId || task.status !== 'awaiting_pickup') {
+        pushToast('لا يمكن استلام الطرد', 'ارجع إلى صاحب العمل المحدد في بطاقة المهمة.', 'crimson');
+        return;
+      }
+      setPlayer((p) => {
+        const currentTask = p.job?.activeTask;
+        if (!p.job || !currentTask || currentTask.status !== 'awaiting_pickup' || p.job.employerId !== npcId) return p;
+        return {
+          ...p,
+          inventory: addItemToInventory(p.inventory, 'career_parcel', 1),
+          job: { ...p.job, activeTask: { ...currentTask, status: 'carrying' } },
+        };
+      });
+      setNpcs((prev) => prev.map((n) => n.id !== npcId ? n : {
+        ...n,
+        chatHistory: [...n.chatHistory, {
+          id: `task_pickup_${Date.now()}`,
+          sender: 'npc' as const,
+          text: `هذا هو الطرد المختوم الخاص بتكليف «${task.titleAr}». احمله الآن إلى ${task.targetNpcNameAr} في ${task.targetZoneAr}، ثم اضغط زر تنفيذ وتسليم المهمة عند مقابلته.`,
+          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        }],
+      }));
+      pushToast('استلمت طرد المهمة 📦', `تمت إضافته إلى حقيبتك. الوجهة: ${task.targetNpcNameAr} — ${task.targetZoneAr}. افتح حواره لإتمام المهمة.`, 'emerald');
+      soundEngine.playCoins();
+      return;
+    }
+
+    if (npcId !== task.targetNpcId || task.status !== 'carrying') {
+      pushToast('المستلم غير صحيح', `سلّم الطرد إلى ${task.targetNpcNameAr} فقط.`, 'crimson');
+      return;
+    }
+
+    let reward = 0;
+    setPlayer((p) => {
+      const currentTask = p.job?.activeTask;
+      const parcel = p.inventory.find((slot) => slot.itemId === 'career_parcel' && slot.quantity > 0);
+      if (!p.job || !currentTask || currentTask.status !== 'carrying' || currentTask.targetNpcId !== npcId || !parcel) return p;
+      reward = currentTask.reward;
+      return {
+        ...p,
+        inventory: removeItemFromInventory(p.inventory, 'career_parcel', 1),
+        dirhams: p.dirhams + currentTask.reward,
+        reputation: Math.min(100, p.reputation + 3),
+        score: p.score + currentTask.reward * 2,
+        energy: Math.max(0, p.energy - 4),
+        job: {
+          ...p.job,
+          activeTask: null,
+          dailyTasksCompleted: (p.job.dailyTaskDay === p.day ? p.job.dailyTasksCompleted ?? 0 : 0) + 1,
+          dailyTaskDay: p.day,
+        },
+      };
+    });
+    if (reward <= 0) {
+      pushToast('تعذّر إتمام المهمة', 'تأكد أنك استلمت طرد المهمة من صاحب العمل قبل الوصول إلى المستفيد.', 'crimson');
+      return;
+    }
+
+    const eventText = task.eventAr || `استلم ${task.targetNpcNameAr} الأمانة «${task.titleAr}» وتأكد من اكتمالها.`;
+    setNpcs((prev) => prev.map((n) => n.id !== npcId ? n : {
+      ...n,
+      chatHistory: [...n.chatHistory, {
+        id: `task_event_${Date.now()}`,
+        sender: 'npc' as const,
+        text: eventText,
+        timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      }],
+    }));
+    soundEngine.playCoins();
+    soundEngine.playCelebration();
+    pushToast('اكتمل الحدث والمهمة بنجاح! 🎉', `${eventText} حصلت على ${reward} درهماً وسمعة ونقاطاً إضافية.`, 'emerald');
+  };
+
   // Dialogue Outcome Handler (Real Social Impact, Walk-Away, Hiring, Marriage, Haggling)
   const handleDialogueOutcome: React.ComponentProps<typeof DialogueModal>['onDialogueOutcome'] = ({
     npcId,
@@ -802,6 +886,7 @@ export function App() {
               titleAr: taskToOffer!.titleAr,
               briefAr: taskToOffer!.briefAr,
               itemAr: taskToOffer!.itemAr,
+              eventAr: taskToOffer!.eventAr,
               targetNpcId: taskRecipient!.id,
               targetNpcNameAr: taskRecipient!.nameAr,
               targetZoneAr: taskToOffer!.targetZoneAr,
@@ -1173,6 +1258,28 @@ export function App() {
             onOpenCommitments={() => setCommitmentsOpen(true)}
           />
 
+          {player.job?.activeTask && (
+            <div className="fixed top-24 left-3 z-20 w-[min(340px,calc(100vw-24px))] islamic-panel rounded-2xl p-3 border border-emerald-400/45 shadow-2xl">
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-sm text-emerald-200">📜 المهمة الحالية</strong>
+                <span className="text-[10px] text-amber-200/75">{player.job.activeTask.status === 'awaiting_pickup' ? 'الخطوة 1 من 2' : 'الخطوة 2 من 2'}</span>
+              </div>
+              <div className="mt-1 text-sm font-bold text-amber-100">{player.job.activeTask.titleAr}</div>
+              <p className="mt-1 text-[11px] leading-relaxed text-amber-100/85">{player.job.activeTask.briefAr}</p>
+              <div className="mt-2 text-[11px] text-teal-200">
+                {player.job.activeTask.status === 'awaiting_pickup'
+                  ? `المطلوب الآن: تحدث مع صاحب العمل ${player.job.employerNameAr} لاستلام الطرد.`
+                  : `الوجهة: ${player.job.activeTask.targetNpcNameAr} — ${player.job.activeTask.targetZoneAr}.`}
+              </div>
+              <button
+                onClick={() => setActiveDialogueNpcId(player.job!.activeTask!.status === 'awaiting_pickup' ? player.job!.employerId : player.job!.activeTask!.targetNpcId)}
+                className="brass-btn w-full mt-2 py-2 rounded-lg text-xs font-extrabold cursor-pointer"
+              >
+                {player.job.activeTask.status === 'awaiting_pickup' ? 'فتح حوار صاحب العمل' : 'فتح حوار المستلم'}
+              </button>
+            </div>
+          )}
+
           <MiniMap
             playerX={player.x}
             playerZ={player.z}
@@ -1347,6 +1454,7 @@ export function App() {
               onClose={() => {
                 setActiveDialogueNpcId(null);
               }}
+              onTaskAction={handleTaskAction}
               onDialogueOutcome={handleDialogueOutcome}
             />
           )}
