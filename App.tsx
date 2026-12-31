@@ -795,6 +795,10 @@ export function App() {
              const recipientZone = LANDMARK_ZONES.find((zone) => zone.id === taskRecipient!.workZoneId);
              if (recipientZone) taskToOffer = { ...taskToOffer!, targetZoneAr: recipientZone.nameAr };
            }
+           if (taskRecipient) {
+             const recipientZone = LANDMARK_ZONES.find((zone) => zone.id === taskRecipient!.workZoneId);
+             if (recipientZone) taskToOffer = { ...taskToOffer!, targetZoneAr: recipientZone.nameAr };
+           }
           if (taskRecipient) {
             taskIntent = 'offer';
             effectiveNpcReply = `لديّ لك تكليف اليوم: «${taskToOffer.titleAr}». عليك استلام الطرد مني أولًا، ثم إيصاله إلى ${taskRecipient.nameAr} في ${taskToOffer.targetZoneAr}. أجر المهمة ${taskToOffer.reward} درهمًا، ولا تُدفع المكافأة إلا بعد تسليم الأمانة.`;
