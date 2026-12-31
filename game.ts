@@ -166,6 +166,9 @@ export interface NPCData {
   maxHealth: number;
   attackPower: number;
   secretTipShared?: boolean;
+  /** Spendable NPC money and outstanding player debt, persisted in NPC state. */
+  walletBalance?: number;
+  loanOutstanding?: number;
   chatHistory: DialogueMessage[];
   relations?: { id: string; kind: string }[];
   activityAr?: string;
